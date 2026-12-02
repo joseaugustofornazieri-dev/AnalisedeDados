@@ -1,0 +1,28 @@
+# Visita a loja on-line a cada 6 horas para ela não "dormir" no Streamlit Cloud
+# (e o banco do Supabase não ser pausado por falta de uso).
+# Configure em: Settings → Secrets and variables → Actions → Variables → LOJA_URL
+name: Manter loja acordada
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ vars.LOJA_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar navegador
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Visitar a loja
+        env:
+          LOJA_URL: ${{ vars.LOJA_URL }}
+        run: python Precisificador3D/manter_acordado.py
