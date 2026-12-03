@@ -5,10 +5,22 @@ App em Streamlit para quem vende impressão 3D:
 - **🛍️ Loja on-line** (pública): vitrine com fotos, categorias, busca, carrinho e pedido.
   O pedido entra sozinho em Encomendas como **🔔 Novo pedido** e o cliente avisa você pelo WhatsApp.
   Cada produto tem link próprio (`seu-app.streamlit.app/?produto=12`) para usar no Instagram/TikTok.
-- **🔒 Gestão** (com senha, em `seu-app.streamlit.app/vendedor`):
+- **🔒 Gestão** (com senha, em `seu-app.streamlit.app/vendedor`), com menu lateral por seções:
 
-| Aba | O que faz |
-|---|---|
+| Seção | Página | O que faz |
+|---|---|---|
+| | 📊 Painel | Faturamento, lucro, comissões, resultado por canal, atrasos, materiais para repor. |
+| Vendas | 🧾 Encomendas | Pedidos da loja, WhatsApp e marketplaces. Comissão do canal calculada sozinha. |
+| | 👥 Clientes | Cadastro, histórico e valores em aberto. |
+| Produtos | 🧮 Precificação | Custo pelos **materiais do estoque** (custo médio + perda), tempo e mão de obra; preço por canal. **Simulação de venda** com comissão, impostos, frete, lucro por canal e checagem de estoque. |
+| | 🛍️ Produtos | Fotos, preços e margens com o **custo atualizado pelo estoque**; atualiza todos os custos com um clique. |
+| | 📦 Estoque | Filamentos, saquinhos, argolas... Custo médio, mínimo, baixa automática, “dá para fazer X”. |
+| | 📣 Divulgação | Catálogo em PDF e página HTML + mensagem pronta para WhatsApp. |
+| Sistema | ⚙️ Configurações | Custos de produção, taxas dos canais, dados da loja, backup e ajuda. |
+
+A barra lateral mostra o resumo do negócio (pedidos novos, atrasos, estoque para repor, vendas do mês).
+
+---|---|
 | 🧮 Calcular preço | Custo da peça e preço sugerido **em cada canal** (loja, Shopee, Mercado Livre, TikTok Shop). |
 | 🛍️ Produtos | Fotos, cores, preço, custo, margem, vendidos e materiais usados por unidade. |
 | 📋 Encomendas | Pedidos da loja, WhatsApp e marketplaces. Comissão do canal calculada sozinha. |
@@ -45,8 +57,9 @@ Salve. O app reinicia. Depois:
 - **Loja:** `https://seu-app.streamlit.app`
 - **Gestão:** `https://seu-app.streamlit.app/vendedor`
 
-Na gestão, abra **🏪 Dados da loja** na barra lateral, preencha nome, WhatsApp, Pix e o
-endereço da loja, e clique em **💾 Salvar configurações**.
+Na gestão, abra **Configurações → Dados da loja**, preencha nome, WhatsApp, Pix e o
+endereço da loja, e salve. Em **Configurações → Custos de produção**, informe energia,
+desgaste da máquina, mão de obra e impostos.
 
 ### 3. Manter a loja acordada
 No plano gratuito, o Streamlit Cloud coloca o app para dormir após 12 h sem visitas, e o Supabase
@@ -77,7 +90,7 @@ Sem `DATABASE_URL`, os dados ficam em `dados/precificador3d.db` (SQLite) e a ges
 
 ## Sobre as taxas das plataformas
 
-Os valores iniciais da aba **💱 Taxas dos canais** são referências pesquisadas em dez/2026:
+Os valores iniciais de **Configurações → Taxas dos canais** são referências pesquisadas em dez/2026:
 
 - **Shopee** (desde 01/10/2026): até R$ 79,99 → 20% + R$ 4,50; R$ 80–99,99 → 14% + R$ 16;
   R$ 100–199,99 → 14% + R$ 20; acima → 14% + R$ 26 (por item).
@@ -89,9 +102,12 @@ As plataformas mudam as regras com frequência. Confira na central do vendedor e
 
 ## Arquivos
 
-- `app.py` — entrada: decide entre loja (pública) e gestão (com senha)
-- `paginas/loja.py`, `paginas/gestao.py`, `paginas/entrar.py` — telas
-- `nucleo.py` — cálculo de preço, taxas por canal, cache, login
+- `app.py` — entrada: decide entre loja (pública) e gestão (com senha) e monta o menu
+- `paginas/` — uma tela por arquivo (loja, entrar, painel, encomendas, clientes, precificacao,
+  produtos, estoque, divulgacao, configuracoes)
+- `gestao_comum.py` — visual, barra lateral, janela de produto e funções da gestão
+- `nucleo.py` — custo pelo estoque, preço por canal, simulação de venda, cache, login
+- `.streamlit/config.toml` — tema visual
 - `db.py` — banco (Supabase/PostgreSQL ou SQLite), estoque, backup
 - `catalogo.py` — PDF, HTML e mensagens de WhatsApp
 - `manter_acordado.py` — usado pelo workflow que mantém a loja acordada

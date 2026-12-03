@@ -1,0 +1,21 @@
+# Tema visual do Precificador 3D
+[theme]
+base = "light"
+primaryColor = "#2E5A88"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5F9"
+textColor = "#1D2939"
+font = "sans serif"
+baseRadius = "medium"
+borderColor = "#E4E7EC"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#F7F8FA"
+
+[client]
+toolbarMode = "viewer"
+showErrorDetails = "type"
+
+[server]
+maxUploadSize = 25
