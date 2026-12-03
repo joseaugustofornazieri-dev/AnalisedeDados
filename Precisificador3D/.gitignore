@@ -1,0 +1,4 @@
+# Dados locais e senhas: nunca versionar
+dados/
+.streamlit/secrets.toml
+__pycache__/

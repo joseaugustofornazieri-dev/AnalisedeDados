@@ -1,2 +1,6 @@
-streamlit
+streamlit>=1.50
 pandas
+fpdf2
+pillow
+sqlalchemy>=2.0
+psycopg2-binary
