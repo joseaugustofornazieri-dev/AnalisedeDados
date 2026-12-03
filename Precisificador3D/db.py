@@ -16,6 +16,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import sqlite3
 import tempfile
 from contextlib import contextmanager
@@ -26,7 +27,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 from PIL import Image, ImageOps
 from sqlalchemy import create_engine, event, inspect, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import URL, Engine, make_url
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 PASTA_DADOS = Path(os.environ.get("PRECIFICADOR_DADOS", Path(__file__).parent / "dados"))
@@ -76,6 +77,65 @@ _url_atual: str | None = None
 _ganchos_escrita: list = []
 
 
+# Regiões em que o Supabase oferece o "pooler" (endereço compatível com IPv4).
+# A ordem só define a velocidade: o app testa uma por uma até achar a do projeto.
+_REGIOES_SUPABASE = [
+    "sa-east-1", "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1",
+    "eu-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-north-1", "eu-central-2",
+    "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2", "ap-south-1",
+]
+
+
+def _normalizar(url: str) -> str:
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql://"):]
+    return url
+
+
+def _candidatos(url: str) -> list[URL]:
+    """Endereços a testar. A conexão direta do Supabase (db.<projeto>.supabase.co) só
+    funciona em IPv6, e o Streamlit Cloud usa IPv4. Nesse caso, também testamos o
+    "Session pooler" do mesmo projeto, reaproveitando usuário e senha já informados."""
+    original = make_url(_normalizar(url))
+    host = original.host or ""
+    m = re.fullmatch(r"db\.([a-z0-9]+)\.supabase\.co", host)
+    if not m:
+        return [original]
+    ref = m.group(1)
+    usuario = original.username or "postgres"
+    if "." not in usuario:
+        usuario = f"{usuario}.{ref}"
+    hosts = []
+    fixo = os.environ.get("SUPABASE_POOLER_HOST", "").strip()
+    if fixo:
+        hosts.append(fixo)
+    for regiao in _REGIOES_SUPABASE:
+        for cluster in ("aws-0", "aws-1"):
+            hosts.append(f"{cluster}-{regiao}.pooler.supabase.com")
+    return [original] + [original.set(host=h, port=5432, username=usuario) for h in hosts]
+
+
+def _criar_engine_postgres(url: str) -> Engine:
+    ultimo_erro = None
+    for candidato in _candidatos(url):
+        eng = create_engine(
+            candidato, pool_size=3, max_overflow=2, pool_pre_ping=True, pool_recycle=300,
+            connect_args={"connect_timeout": 8},
+        )
+        try:
+            with eng.connect() as con:
+                con.execute(text("SELECT 1"))
+            return eng
+        except Exception as erro:  # endereço errado ou inacessível: tenta o próximo
+            ultimo_erro = erro
+            eng.dispose()
+            if "password authentication failed" in str(erro):
+                break  # achou o projeto, mas a senha está errada: não adianta continuar
+    raise ultimo_erro
+
+
 def configurar(url: str | None = None) -> None:
     """Define qual banco usar. Sem URL, usa o SQLite local."""
     global _engine, _url_atual
@@ -83,14 +143,7 @@ def configurar(url: str | None = None) -> None:
     if _engine is not None and url == _url_atual:
         return
     if url:
-        if url.startswith("postgres://"):
-            url = "postgresql://" + url[len("postgres://"):]
-        if url.startswith("postgresql://"):
-            url = "postgresql+psycopg2://" + url[len("postgresql://"):]
-        _engine = create_engine(
-            url, pool_size=3, max_overflow=2, pool_pre_ping=True, pool_recycle=300,
-            connect_args={"connect_timeout": 15},
-        )
+        _engine = _criar_engine_postgres(url)
     else:
         PASTA_DADOS.mkdir(parents=True, exist_ok=True)
         _engine = create_engine(f"sqlite:///{CAMINHO_SQLITE}")
