@@ -170,6 +170,27 @@ def custo_materiais(materiais: list[dict], insumos_df: pd.DataFrame, desperdicio
     return pd.DataFrame(linhas, columns=colunas)
 
 
+LIMITE_FILAMENTO_KG = 500.0  # acima disso por kg, quase certamente o cadastro está errado
+
+
+def custo_por_kg(insumo) -> float | None:
+    """Preço por kg de um filamento, conforme a unidade cadastrada."""
+    un = str(insumo.get("unidade") or "")
+    c = float(insumo.get("custo_unitario") or 0)
+    return c * 1000 if un == "g" else c if un == "kg" else None
+
+
+def filamentos_suspeitos(insumos_df: pd.DataFrame) -> pd.DataFrame:
+    """Filamentos com custo por kg fora da realidade (ex.: rolo cadastrado como 1 grama)."""
+    if insumos_df is None or insumos_df.empty:
+        return insumos_df
+    fil = insumos_df[insumos_df["categoria"] == "Filamento"].copy()
+    if fil.empty:
+        return fil
+    fil["custo_kg"] = fil.apply(lambda r: custo_por_kg(r), axis=1)
+    return fil[fil["custo_kg"].fillna(0) > LIMITE_FILAMENTO_KG]
+
+
 def custo_peca(parametros: dict, cfg: dict, insumos_df: pd.DataFrame | None) -> dict:
     """Custo completo de UMA peça: materiais do estoque + energia + máquina + mão de obra.
 

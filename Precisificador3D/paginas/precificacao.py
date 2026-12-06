@@ -167,7 +167,18 @@ with aba_calc:
     qtd = st.session_state.pc_quantidade
     r = nucleo.precificar(parametros, CFG, INSUMOS, st.session_state.pc_margem, canal, REGRAS)
 
+    suspeitos = nucleo.filamentos_suspeitos(INSUMOS)
+    usados_suspeitos = suspeitos[suspeitos["id"].isin([m["insumo_id"] for m in materiais])] if not suspeitos.empty else suspeitos
+
     with direita:
+        if not usados_suspeitos.empty:
+            for _, f in usados_suspeitos.iterrows():
+                st.error(
+                    f"**{f['nome']}** está cadastrado a {dinheiro(f['custo_kg'])}/kg, por isso o preço ficou fora do normal. "
+                    "Provavelmente o rolo foi informado como 1 grama.",
+                    icon=":material/error:",
+                )
+            st.page_link("paginas/estoque.py", label="Corrigir no Estoque (1 clique)", icon=":material/build:")
         with st.container(border=True):
             st.markdown(f"**Resultado · {canal}**")
             if "erro" in r:
