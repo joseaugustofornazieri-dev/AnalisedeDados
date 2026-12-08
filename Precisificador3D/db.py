@@ -546,6 +546,21 @@ def registrar_movimento(insumo_id: int, tipo: str, quantidade: float, custo_unit
         _movimentar(con, insumo_id, tipo, quantidade, custo_unitario, observacao, data_mov=data_mov)
 
 
+def corrigir_insumo(insumo_id: int, quantidade: float, custo_unitario: float, observacao: str) -> None:
+    """Corrige saldo e custo médio de um material cadastrado errado (registra um Ajuste)."""
+    with conectar(escrita=True) as con:
+        atual = con.execute(text("SELECT quantidade FROM insumos WHERE id = :i"), {"i": insumo_id}).scalar_one()
+        con.execute(
+            text("UPDATE insumos SET quantidade = :q, custo_unitario = :c WHERE id = :i"),
+            {"q": quantidade, "c": custo_unitario, "i": insumo_id},
+        )
+        _inserir(con, "movimentacoes", {
+            "insumo_id": insumo_id, "data": hoje().isoformat(), "tipo": "Ajuste",
+            "quantidade": quantidade - (atual or 0), "custo_unitario": custo_unitario,
+            "encomenda_id": None, "observacao": observacao,
+        })
+
+
 def listar_movimentos(limite: int = 300) -> pd.DataFrame:
     return _ler(
         """SELECT m.id, m.data, i.nome AS insumo, i.unidade, m.tipo, m.quantidade,
