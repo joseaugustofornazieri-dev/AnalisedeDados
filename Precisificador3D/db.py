@@ -117,12 +117,21 @@ def _candidatos(url: str) -> list[URL]:
     return [original] + [original.set(host=h, port=5432, username=usuario) for h in hosts]
 
 
+class BancoIndisponivel(RuntimeError):
+    """O banco não respondeu (ex.: projeto do Supabase pausado por falta de uso)."""
+
+
 def _criar_engine_postgres(url: str) -> Engine:
+    import time
+
     ultimo_erro = None
+    limite = time.monotonic() + 25  # não deixa o visitante esperando minutos
     for candidato in _candidatos(url):
+        if time.monotonic() > limite:
+            break
         eng = create_engine(
             candidato, pool_size=3, max_overflow=2, pool_pre_ping=True, pool_recycle=300,
-            connect_args={"connect_timeout": 8},
+            connect_args={"connect_timeout": 5},
         )
         try:
             with eng.connect() as con:
@@ -133,6 +142,14 @@ def _criar_engine_postgres(url: str) -> Engine:
             eng.dispose()
             if "password authentication failed" in str(erro):
                 break  # achou o projeto, mas a senha está errada: não adianta continuar
+    texto = str(ultimo_erro)
+    if "password authentication failed" in texto:
+        raise BancoIndisponivel("A senha do banco nos secrets está errada.") from ultimo_erro
+    if "tenant/user" in texto or "not found" in texto or "timeout" in texto.lower() or "could not translate" in texto:
+        raise BancoIndisponivel(
+            "O banco do Supabase não respondeu. Se o projeto ficou 7 dias sem uso, ele é pausado: "
+            "abra o painel do Supabase e clique em Resume project."
+        ) from ultimo_erro
     raise ultimo_erro
 
 
