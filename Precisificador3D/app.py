@@ -13,11 +13,10 @@ st.set_page_config(page_title="Loja 3D", page_icon="🖨️", layout="wide")
 try:
     nucleo.preparar_banco()
 except Exception as erro:  # mostra uma mensagem clara se o Supabase estiver fora do ar ou mal configurado
-    st.error(
-        "Não foi possível conectar ao banco de dados. Confira o `DATABASE_URL` nos *secrets* "
-        "e, no Supabase, se o projeto não está pausado."
-    )
-    st.caption(f"Detalhe técnico: {type(erro).__name__}: {str(erro)[:300]}")
+    st.markdown("## 🛠️ Loja em manutenção")
+    st.info("Voltamos em alguns minutos. Se precisar, fale com a gente pelo WhatsApp ou Instagram.")
+    with st.expander("Detalhes para o vendedor"):
+        st.write(str(erro)[:400])
     st.stop()
 
 if nucleo.eh_vendedor():
